@@ -685,6 +685,23 @@
       "isSpeaking": "User is speaking"
     }
   },
+  "collaboratorPanel": {
+    "title": "Collaborators ({{count}})",
+    "share": "Share",
+    "copied": "Copied!",
+    "failed": "Failed",
+    "unknown": "Unknown",
+    "you": "(you)",
+    "following": "Following",
+    "kick": "Kick",
+    "followUser": "Follow {{name}}",
+    "removeUser": "Remove {{name}}",
+    "status": {
+      "online": "online",
+      "idle": "idle",
+      "away": "away"
+    }
+  },
   "commandPalette": {
     "title": "Command palette",
     "shortcuts": {

@@ -1,13 +1,16 @@
 import clsx from "clsx";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
-import { UserIdleState } from "@excalidraw/common";
+import { isShallowEqual, UserIdleState } from "@excalidraw/common";
 
 import { getClientColor } from "../clients";
+import { t } from "../i18n";
 import { useExcalidrawActionManager } from "./App";
 import { Avatar } from "./Avatar";
 
 import type { Collaborator, SocketId } from "../types";
+
+import "./CollaboratorPanel.scss";
 
 type CollaboratorPanelProps = {
   collaborators: Map<SocketId, Collaborator>;
@@ -20,14 +23,10 @@ type CollaboratorPanelProps = {
 const getOnlineStatus = (
   collaborator: Collaborator,
 ): "online" | "idle" | "away" => {
-  if (
-    collaborator.userState === UserIdleState.IDLE
-  ) {
+  if (collaborator.userState === UserIdleState.IDLE) {
     return "idle";
   }
-  if (
-    collaborator.userState === UserIdleState.AWAY
-  ) {
+  if (collaborator.userState === UserIdleState.AWAY) {
     return "away";
   }
   return "online";
@@ -39,6 +38,14 @@ const STATUS_COLORS: Record<"online" | "idle" | "away", string> = {
   away: "#9E9E9E",
 };
 
+const collaboratorPanelComparatorKeys = [
+  "collaborators",
+  "userToFollow",
+  "sessionUrl",
+  "isAdmin",
+  "onKick",
+] as const;
+
 export const CollaboratorPanel = React.memo(
   ({
     collaborators,
@@ -48,16 +55,31 @@ export const CollaboratorPanel = React.memo(
     onKick,
   }: CollaboratorPanelProps) => {
     const actionManager = useExcalidrawActionManager();
-    const [shareLabel, setShareLabel] = useState("Share");
+    const [shareLabel, setShareLabel] = useState(t("collaboratorPanel.share"));
+    const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+      return () => {
+        if (shareTimerRef.current) {
+          clearTimeout(shareTimerRef.current);
+        }
+      };
+    }, []);
 
     const handleShare = useCallback(async () => {
       try {
         await navigator.clipboard.writeText(sessionUrl);
-        setShareLabel("Copied!");
-        setTimeout(() => setShareLabel("Share"), 2000);
+        setShareLabel(t("collaboratorPanel.copied"));
+        shareTimerRef.current = setTimeout(
+          () => setShareLabel(t("collaboratorPanel.share")),
+          2000,
+        );
       } catch {
-        setShareLabel("Failed");
-        setTimeout(() => setShareLabel("Share"), 2000);
+        setShareLabel(t("collaboratorPanel.failed"));
+        shareTimerRef.current = setTimeout(
+          () => setShareLabel(t("collaboratorPanel.share")),
+          2000,
+        );
       }
     }, [sessionUrl]);
 
@@ -67,7 +89,9 @@ export const CollaboratorPanel = React.memo(
       <div className="CollaboratorPanel">
         <div className="CollaboratorPanel__header">
           <span className="CollaboratorPanel__title">
-            Collaborators ({collaboratorEntries.length})
+            {t("collaboratorPanel.title", {
+              count: String(collaboratorEntries.length),
+            })}
           </span>
           <button
             className="CollaboratorPanel__share-button"
@@ -80,8 +104,10 @@ export const CollaboratorPanel = React.memo(
         <div className="CollaboratorPanel__list">
           {collaboratorEntries.map(([socketId, collaborator]) => {
             const status = getOnlineStatus(collaborator);
-            const background = getClientColor(socketId, collaborator);
+            const color = getClientColor(socketId, collaborator);
             const isFollowed = socketId === userToFollow;
+            const name =
+              collaborator.username || t("collaboratorPanel.unknown");
 
             return (
               <div
@@ -92,8 +118,9 @@ export const CollaboratorPanel = React.memo(
                     collaborator.isCurrentUser,
                 })}
               >
-                <div
+                <button
                   className="CollaboratorPanel__avatar-wrapper"
+                  type="button"
                   onClick={() => {
                     actionManager.executeAction(
                       actionManager.actions.goToCollaborator,
@@ -101,24 +128,27 @@ export const CollaboratorPanel = React.memo(
                       collaborator,
                     );
                   }}
-                  title={`Follow ${collaborator.username || "Unknown"}`}
+                  title={t("collaboratorPanel.followUser", { name })}
                 >
                   <Avatar
-                    color={background}
-                    onClick={() => {}}
+                    color={color}
+                    onClick={() => {
+                      // no-op: click is handled by the parent button
+                    }}
                     name={collaborator.username || ""}
                     src={collaborator.avatarUrl}
                   />
                   <span
                     className="CollaboratorPanel__status-dot"
                     style={{ backgroundColor: STATUS_COLORS[status] }}
-                    title={status}
+                    title={t(`collaboratorPanel.status.${status}`)}
                   />
-                </div>
+                </button>
                 <div className="CollaboratorPanel__info">
                   <span className="CollaboratorPanel__name">
-                    {collaborator.username || "Unknown"}
-                    {collaborator.isCurrentUser && " (you)"}
+                    {name}
+                    {collaborator.isCurrentUser &&
+                      ` ${t("collaboratorPanel.you")}`}
                   </span>
                   <span
                     className={clsx(
@@ -126,12 +156,12 @@ export const CollaboratorPanel = React.memo(
                       `CollaboratorPanel__status-label--${status}`,
                     )}
                   >
-                    {status}
+                    {t(`collaboratorPanel.status.${status}`)}
                   </span>
                 </div>
                 {isFollowed && (
                   <span className="CollaboratorPanel__following-badge">
-                    Following
+                    {t("collaboratorPanel.following")}
                   </span>
                 )}
                 {isAdmin &&
@@ -141,9 +171,9 @@ export const CollaboratorPanel = React.memo(
                       className="CollaboratorPanel__kick-button"
                       type="button"
                       onClick={() => onKick(socketId)}
-                      title={`Remove ${collaborator.username || "user"}`}
+                      title={t("collaboratorPanel.removeUser", { name })}
                     >
-                      Kick
+                      {t("collaboratorPanel.kick")}
                     </button>
                   )}
               </div>
@@ -153,5 +183,13 @@ export const CollaboratorPanel = React.memo(
       </div>
     );
   },
+  (prev, next) =>
+    isShallowEqual(
+      prev as any,
+      next as any,
+      collaboratorPanelComparatorKeys as any,
+    ),
 );
+
+CollaboratorPanel.displayName = "CollaboratorPanel";
 
