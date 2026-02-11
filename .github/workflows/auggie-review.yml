@@ -16,7 +16,6 @@ jobs:
       github.event.issue.pull_request &&
       startsWith(github.event.comment.body, '/auggieReview')
     runs-on: ubuntu-latest
-
     steps:
       - name: Acknowledge Review Request
         uses: actions/github-script@v7
