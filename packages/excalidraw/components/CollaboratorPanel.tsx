@@ -81,7 +81,10 @@ export const CollaboratorPanel: React.FC<CollaboratorPanelProps> = ({
           )}
         </div>
 
-        <ScrollableList className="CollaboratorPanel__list">
+        <ScrollableList
+          className="CollaboratorPanel__list"
+          placeholder="No collaborators yet"
+        >
           {collaboratorsArray.map((collaborator) => {
             const background = getClientColor(
               collaborator.socketId!,
